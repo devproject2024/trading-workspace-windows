@@ -2,6 +2,8 @@ name: Windows verification
 on: [push, workflow_dispatch]
 jobs:
   desktop:
+    permissions:
+      contents: ${{ github.event_name == 'workflow_dispatch' && 'write' || 'read' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,3 +21,10 @@ jobs:
             Get-Content "$env:TEMP\TradingWorkspace-smoke-error.txt" -ErrorAction SilentlyContinue
             throw "Desktop smoke test failed ($($process.ExitCode))"
           }
+      - name: Publish Windows release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create v0.2.0 ./publish/TradingWorkspace.exe --target "${{ github.sha }}" --title 'Trading Workspace for Windows 0.2.0' --notes 'Download TradingWorkspace.exe and run it on Windows x64.'
