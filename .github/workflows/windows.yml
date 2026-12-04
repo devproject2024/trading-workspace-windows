@@ -27,4 +27,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create v0.2.0 ./publish/TradingWorkspace.exe --target "${{ github.sha }}" --title 'Trading Workspace for Windows 0.2.0' --notes 'Download TradingWorkspace.exe and run it on Windows x64.'
+          $version = ([xml](Get-Content TradingWorkspace.csproj -Raw)).Project.PropertyGroup.Version
+          gh release create "v$version" ./publish/TradingWorkspace.exe --target "${{ github.sha }}" --title "Trading Workspace for Windows $version" --notes 'Download TradingWorkspace.exe and run it on Windows x64.'

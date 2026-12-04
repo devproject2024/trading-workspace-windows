@@ -147,7 +147,12 @@ public partial class MainWindow : Window
         page = name;
         LocationLabel.Text = name;
         foreach (var (key, button) in nav)
-            button.SetResourceReference(BackgroundProperty, key == name ? "Card" : "Side");
+        {
+            var selected = key == name;
+            button.SetResourceReference(BackgroundProperty, selected ? "Card" : "Side");
+            button.SetResourceReference(BorderBrushProperty, selected ? "Line" : "Side");
+            button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+        }
         FrameworkElement view = name switch
         {
             "Home" => Home(),
@@ -158,8 +163,14 @@ public partial class MainWindow : Window
         };
         ContentArea.Content = view;
         if (SystemParameters.ClientAreaAnimation)
+        {
+            var offset = new TranslateTransform();
+            view.RenderTransform = offset;
+            offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(5, 0, TimeSpan.FromMilliseconds(200))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             view.BeginAnimation(OpacityProperty, new DoubleAnimation(0.66, 1, TimeSpan.FromMilliseconds(230))
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
     }
 
     private FrameworkElement Home()
@@ -216,7 +227,6 @@ public partial class MainWindow : Window
     {
         var dock = new DockPanel();
         var heading = Stack();
-        Heading(heading, "Notes");
         var controls = Row();
         batchPicker = new ComboBox { Width = 170, Margin = new Thickness(0, 0, 8, 0), DisplayMemberPath = "Name", SelectedValuePath = "Id" };
         controls.Children.Add(batchPicker);
@@ -238,7 +248,7 @@ public partial class MainWindow : Window
         var note = notes.FirstOrDefault(item => item.Id == noteId) ?? notes.FirstOrDefault();
         noteId = note?.Id;
         UpdateNoteList(notes);
-        var editor = Card(note is null ? Text("Create a note in this batch or import a lesson from Chrome.", 16, true) : EditNote(note));
+        var editor = note is null ? Card(Text("Create a note in this batch or import a lesson from Chrome.", 16, true)) : EditNote(note);
         Grid.SetColumn(editor, 1);
         layout.Children.Add(editor);
         dock.Children.Add(layout);

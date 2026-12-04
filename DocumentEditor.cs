@@ -26,28 +26,37 @@ internal sealed class DocumentEditor : DockPanel
         this.capture = capture;
         this.saveImage = saveImage;
         lastTitle = note.Title;
-        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        title = new TextBox { Text = note.Title, FontSize = 26, FontWeight = FontWeights.SemiBold, MaxLength = 200, BorderThickness = new Thickness(0), Padding = new Thickness(4) };
-        header.Children.Add(title);
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+        var actions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        SetDock(actions, Dock.Right);
+        header.Children.Add(actions);
+        var identity = new StackPanel();
+        header.Children.Add(identity);
+        title = new TextBox { Text = note.Title, FontSize = 24, FontWeight = FontWeights.SemiBold, MaxLength = 200, BorderThickness = new Thickness(0), Padding = new Thickness(4) };
+        identity.Children.Add(title);
         status = new TextBlock { Text = "Created " + DateTimeOffset.Parse(note.Created).ToLocalTime().ToString("d MMM yyyy, HH:mm") + "  ·  Edited " + DateTimeOffset.Parse(note.Updated).ToLocalTime().ToString("d MMM yyyy, HH:mm"), FontSize = 12, Margin = new Thickness(4, 4, 0, 0) };
         status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        header.Children.Add(status);
+        identity.Children.Add(status);
         SetDock(header, Dock.Top);
         Children.Add(header);
 
-        var ribbon = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        SetDock(ribbon, Dock.Top);
-        Children.Add(ribbon);
+        var toolbar = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 7, 2, 1), Margin = new Thickness(0, 0, 0, 14) };
+        toolbar.SetResourceReference(BackgroundProperty, "Side");
+        var ribbon = new WrapPanel();
+        toolbar.Child = ribbon;
+        SetDock(toolbar, Dock.Top);
+        Children.Add(toolbar);
         editor = new RichTextBox
         {
             Document = Load(note), AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            BorderThickness = new Thickness(0), Padding = new Thickness(24), IsDocumentEnabled = true,
+            BorderThickness = new Thickness(0), Padding = new Thickness(32, 20, 32, 28), IsDocumentEnabled = true,
             SelectionBrush = new SolidColorBrush(Color.FromArgb(90, 59, 130, 246))
         };
         editor.SetResourceReference(BackgroundProperty, "Card");
         editor.SetResourceReference(Control.ForegroundProperty, "Ink");
         editor.Document.FontFamily = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Inter");
         editor.Document.FontSize = 16;
+        editor.Document.ColumnWidth = double.PositiveInfinity;
         editor.Document.PagePadding = new Thickness(8);
         editor.Document.LineHeight = 25;
         editor.TextChanged += (_, _) => { changed = true; status.Text = "Unsaved changes · Ctrl+S to save"; };
@@ -93,7 +102,7 @@ internal sealed class DocumentEditor : DockPanel
         Button(ribbon, "Table", InsertTable);
         Button(ribbon, "Image", InsertFile);
         Button(ribbon, "Paste image", () => { if (Clipboard.GetImage() is BitmapSource image) AddImage(Encode(image)); });
-        Button(ribbon, "Capture", async () =>
+        Button(actions, "Capture", async () =>
         {
             try { var bytes = await this.capture(); if (bytes is not null) AddImage(bytes); }
             catch (Exception error) when (error is System.Runtime.InteropServices.ExternalException or IOException)
@@ -102,11 +111,15 @@ internal sealed class DocumentEditor : DockPanel
         Button(ribbon, "Print / PDF", Print);
         if (Uri.TryCreate(note.Source, UriKind.Absolute, out var source) && source.Scheme == "https")
             Button(ribbon, "Source chat", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(source.AbsoluteUri) { UseShellExecute = true }));
-        Button(ribbon, "Save", Save);
+        Button(actions, "Save", Save);
 
-        var page = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Child = editor };
-        page.SetResourceReference(Border.BorderBrushProperty, "Line");
-        Children.Add(page);
+        var canvas = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12, 16, 0) };
+        canvas.SetResourceReference(BackgroundProperty, "Side");
+        var sheet = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MaxWidth = 870, ClipToBounds = true, Child = editor };
+        sheet.SetResourceReference(Border.BorderBrushProperty, "Line");
+        sheet.SetResourceReference(BackgroundProperty, "Card");
+        canvas.Child = sheet;
+        Children.Add(canvas);
         DataObject.AddPastingHandler(editor, (_, args) =>
         {
             if (!args.SourceDataObject.GetDataPresent(DataFormats.Bitmap)) return;
@@ -142,13 +155,20 @@ internal sealed class DocumentEditor : DockPanel
 
     private void Command(Panel ribbon, string label, RoutedCommand command, string tooltip)
     {
-        var button = new Button { Content = label, Command = command, CommandTarget = editor, ToolTip = tooltip, Focusable = false, Margin = new Thickness(0, 0, 6, 8) };
+        var button = new Button { Content = label, Command = command, CommandTarget = editor, ToolTip = tooltip, Focusable = false, Margin = new Thickness(0, 0, 5, 6), Padding = new Thickness(9, 6, 9, 6), FontSize = 13 };
+        if (label == "B") button.FontWeight = FontWeights.Bold;
+        if (label == "I") button.FontStyle = FontStyles.Italic;
         ribbon.Children.Add(button);
     }
 
     private static void Button(Panel ribbon, string label, Action action)
     {
-        var button = new Button { Content = label, Focusable = false, Margin = new Thickness(0, 0, 6, 8) };
+        var button = new Button { Content = label, Focusable = false, Margin = new Thickness(0, 0, 5, 6), Padding = new Thickness(10, 6, 10, 6), FontSize = 13 };
+        if (label == "Save")
+        {
+            button.SetResourceReference(BackgroundProperty, "Accent");
+            button.Foreground = Brushes.White;
+        }
         button.Click += (_, _) => action();
         ribbon.Children.Add(button);
     }
