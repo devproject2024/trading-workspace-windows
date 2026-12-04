@@ -17,7 +17,6 @@ internal sealed class DocumentEditor : DockPanel
     private readonly Action<string, string> save;
     private readonly Func<System.Threading.Tasks.Task<byte[]?>> capture;
     private readonly Action<byte[]> saveImage;
-    private string lastBody;
     private string lastTitle;
     private bool changed;
 
@@ -26,7 +25,6 @@ internal sealed class DocumentEditor : DockPanel
         this.save = save;
         this.capture = capture;
         this.saveImage = saveImage;
-        lastBody = note.Body;
         lastTitle = note.Title;
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         title = new TextBox { Text = note.Title, FontSize = 26, FontWeight = FontWeights.SemiBold, MaxLength = 200, BorderThickness = new Thickness(0), Padding = new Thickness(4) };
@@ -95,7 +93,12 @@ internal sealed class DocumentEditor : DockPanel
         Button(ribbon, "Table", InsertTable);
         Button(ribbon, "Image", InsertFile);
         Button(ribbon, "Paste image", () => { if (Clipboard.GetImage() is BitmapSource image) AddImage(Encode(image)); });
-        Button(ribbon, "Capture", async () => { var bytes = await this.capture(); if (bytes is not null) AddImage(bytes); });
+        Button(ribbon, "Capture", async () =>
+        {
+            try { var bytes = await this.capture(); if (bytes is not null) AddImage(bytes); }
+            catch (Exception error) when (error is System.Runtime.InteropServices.ExternalException or IOException)
+            { MessageBox.Show("Capture could not finish. " + error.Message, "Trading Workspace"); }
+        });
         Button(ribbon, "Print / PDF", Print);
         if (Uri.TryCreate(note.Source, UriKind.Absolute, out var source) && source.Scheme == "https")
             Button(ribbon, "Source chat", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(source.AbsoluteUri) { UseShellExecute = true }));
@@ -158,7 +161,6 @@ internal sealed class DocumentEditor : DockPanel
         new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd).Save(stream, DataFormats.Rtf);
         var body = "rtf:v1:" + Convert.ToBase64String(stream.ToArray());
         save(nextTitle, body);
-        lastBody = body;
         lastTitle = nextTitle;
         changed = false;
         status.Text = "Saved " + DateTime.Now.ToString("d MMM yyyy, HH:mm");
